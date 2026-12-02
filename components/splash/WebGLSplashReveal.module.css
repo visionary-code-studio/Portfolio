@@ -35,79 +35,122 @@
   transition: opacity 0.8s ease;
 }
 
-/* ── Top Center Logo Badge (Logo2 from PixelAnime) ── */
+/* ── Top Center Logo Badge (Logo2 from PixelAnime — Clear & Wide Breadth) ── */
 .topBadge {
   position: absolute;
-  top: 1.5rem;
+  top: 1.25rem;
   left: 50%;
   transform: translateX(-50%);
   z-index: 12;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(10, 15, 26, 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 0.42rem 1.35rem;
+  background: rgba(8, 12, 22, 0.78);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.55rem 2.1rem;
   border-radius: 999px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.78), 0 0 24px rgba(255, 255, 255, 0.06);
   pointer-events: auto;
   transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+  max-width: min(400px, 90vw);
 }
 
 .topBadge:hover {
   transform: translateX(-50%) translateY(-1px);
-  border-color: rgba(255, 255, 255, 0.35);
-  box-shadow: 0 10px 35px rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 12px 40px rgba(255, 255, 255, 0.14);
 }
 
 .topBadgeLogo2 {
-  width: auto;
-  height: clamp(32px, 4.2vw, 44px);
-  max-width: min(220px, 60vw);
+  width: clamp(210px, 26vw, 310px);
+  height: auto;
+  max-height: 92px;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 2px 10px rgba(255, 255, 255, 0.25));
+  filter: drop-shadow(0 2px 12px rgba(255, 255, 255, 0.32));
 }
 
-/* ── Drone Show Video Layer (Blended over 3D Spiral Galaxy) ── */
-.droneVideoStage {
+/* ── Centered Video Frame (Appears after 1st Scroll over 3D Spiral Galaxy) ── */
+.videoFrameStage {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: clamp(4.5rem, 9vh, 6rem) clamp(0.75rem, 2.5vw, 2.5rem) clamp(5.5rem, 11vh, 7.5rem);
+  padding: clamp(7rem, 15vh, 8.75rem) clamp(1rem, 4vw, 3rem) clamp(7.25rem, 15vh, 8.75rem);
   pointer-events: none;
-  mix-blend-mode: screen;
-  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), filter 0.85s ease;
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), filter 0.8s ease;
 }
 
-.droneVideoVisible {
+.videoFrameVisible {
   opacity: 1;
-  transform: scale(1);
+  transform: scale(1) translateY(0);
   filter: blur(0px);
 }
 
-.droneVideoHidden {
+.videoFrameHidden {
   opacity: 0;
-  transform: scale(1.06);
+  transform: scale(0.92) translateY(22px);
   filter: blur(10px);
 }
 
-.droneVideo {
-  width: 100%;
-  height: 100%;
-  max-width: 1280px;
+.videoFrameCard {
+  position: relative;
+  width: min(920px, 88vw);
   max-height: 100%;
-  object-fit: contain;
-  display: block;
-  pointer-events: none;
+  aspect-ratio: 16 / 9;
+  border-radius: 20px;
+  background: #020306;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 28px 90px rgba(0, 0, 0, 0.94),
+    0 0 60px rgba(255, 255, 255, 0.08),
+    inset 0 1px 2px rgba(255, 255, 255, 0.26);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* ── Post-Video Logo1 Reveal Stage (3.5s Showcase) ── */
+.videoFrameGlare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(255, 255, 255, 0.015) 28%,
+    transparent 52%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  border-radius: 20px;
+}
+
+.droneVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000000;
+  display: block;
+  pointer-events: none;
+  transition: opacity 0.65s ease;
+}
+
+.droneVideoActive {
+  opacity: 1;
+}
+
+.droneVideoInactive {
+  opacity: 0;
+}
+
+/* ── Post-Video Logo1 Reveal Stage (3.5s Showcase inside Frame) ── */
 .logo1Stage {
   position: absolute;
   inset: 0;
@@ -115,6 +158,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  background: radial-gradient(circle at center, rgba(20, 26, 42, 0.55) 0%, #020306 78%);
   pointer-events: none;
   transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), filter 0.75s ease;
 }
@@ -140,10 +184,10 @@
 }
 
 .logo1Img {
-  width: clamp(160px, 24vw, 290px);
+  width: clamp(120px, 18vw, 220px);
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 0 28px rgba(255, 255, 255, 0.35)) drop-shadow(0 8px 32px rgba(0, 0, 0, 0.85));
+  filter: drop-shadow(0 0 28px rgba(255, 255, 255, 0.38)) drop-shadow(0 8px 32px rgba(0, 0, 0, 0.85));
 }
 
 @keyframes logo1Float {
@@ -399,11 +443,18 @@
 /* ── Responsive adjustments ── */
 @media (max-width: 768px) {
   .topBadge {
-    top: 1.1rem;
-    padding: 0.35rem 1rem;
+    top: 1rem;
+    padding: 0.45rem 1.35rem;
   }
-  .droneVideoStage {
-    padding: 4.5rem 0.5rem 5.75rem;
+  .topBadgeLogo2 {
+    width: clamp(185px, 52vw, 240px);
+  }
+  .videoFrameStage {
+    padding: 6.25rem 0.75rem 6.25rem;
+  }
+  .videoFrameCard {
+    width: 94vw;
+    border-radius: 14px;
   }
   .centerStage {
     padding: 4.5rem 1rem 5.5rem;

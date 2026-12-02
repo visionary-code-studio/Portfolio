@@ -11,11 +11,10 @@ interface WebGLSplashRevealProps {
 
 /**
  * Sequential Step Flow:
- * 0: Drone Show video (drone_show_special.mp4) blended over the center of the Spiral Galaxy.
- *    When the video ends, Logo1 appears for 3.5 seconds before cycling back while on Step 0.
- *    Music starts playing continuously from the start on every reload.
- * 1: Drone show / Logo1 dissolves into the galaxy's silver and white stardust.
- * 2: "VAIBHAV" appears in crisp silver & white typography.
+ * 0: Normal Three.js Spiral Galaxy background with Logo2 top badge & "Scroll to Begin".
+ * 1: After first scroll, centered Video Frame appears playing Drone Show video (drone_show_special.mp4).
+ *    When the video ends, Logo1 appears for 3.5 seconds before cycling back while on Step 1.
+ * 2: Video frame dissolves out and "VAIBHAV" appears in crisp silver & white typography.
  * 3: "SHAW" appears (VAIBHAV SHAW).
  * 4: "WELCOME" appears.
  * 5: "TO" appears.
@@ -36,7 +35,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
   const [isRevealed, setIsRevealed] = useState(false);
   const [mediaPhase, setMediaPhase] = useState<'video' | 'logo1'>('video');
 
-  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Three.js References (Galaxy preserved unchanged)
@@ -56,9 +54,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     if (!audio) return;
 
     if (audio.paused) {
-      audio.play().then(() => {
-        setIsPlayingAudio(true);
-      }).catch(() => {});
+      audio.play().catch(() => {});
     }
   }, []);
 
@@ -71,43 +67,39 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
 
     const playPromise = audio.play();
     if (playPromise !== undefined) {
-      playPromise
-        .then(() => {
-          setIsPlayingAudio(true);
-        })
-        .catch(() => {
-          const unlockGesture = () => {
-            if (audioRef.current && audioRef.current.paused) {
-              audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
-            }
-            window.removeEventListener('click', unlockGesture);
-            window.removeEventListener('touchstart', unlockGesture);
-            window.removeEventListener('pointerdown', unlockGesture);
-            window.removeEventListener('keydown', unlockGesture);
-          };
+      playPromise.catch(() => {
+        const unlockGesture = () => {
+          if (audioRef.current && audioRef.current.paused) {
+            audioRef.current.play().catch(() => {});
+          }
+          window.removeEventListener('click', unlockGesture);
+          window.removeEventListener('touchstart', unlockGesture);
+          window.removeEventListener('pointerdown', unlockGesture);
+          window.removeEventListener('keydown', unlockGesture);
+        };
 
-          window.addEventListener('click', unlockGesture, { once: true });
-          window.addEventListener('touchstart', unlockGesture, { once: true });
-          window.addEventListener('pointerdown', unlockGesture, { once: true });
-          window.addEventListener('keydown', unlockGesture, { once: true });
-        });
+        window.addEventListener('click', unlockGesture, { once: true });
+        window.addEventListener('touchstart', unlockGesture, { once: true });
+        window.addEventListener('pointerdown', unlockGesture, { once: true });
+        window.addEventListener('keydown', unlockGesture, { once: true });
+      });
     }
 
     return () => {};
   }, []);
 
-  // Ensure drone video plays reliably when in video phase on Step 0, and pauses when dissolved
+  // Reset mediaPhase when entering Step 1, play drone video inside frame, pause outside Step 1
   useEffect(() => {
     const video = droneVideoRef.current;
     if (!video) return;
 
-    if (currentStep === 0 && mediaPhase === 'video') {
+    if (currentStep === 1 && mediaPhase === 'video') {
       video.muted = true;
       const playPromise = video.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
           const resumeVideo = () => {
-            if (droneVideoRef.current && stepRef.current === 0) {
+            if (droneVideoRef.current && stepRef.current === 1) {
               droneVideoRef.current.play().catch(() => {});
             }
           };
@@ -115,17 +107,20 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
           window.addEventListener('touchstart', resumeVideo, { once: true });
         });
       }
-    } else if (currentStep >= 1) {
+    } else {
       video.pause();
+      if (currentStep === 0) {
+        video.currentTime = 0;
+      }
     }
   }, [currentStep, mediaPhase]);
 
-  // When drone video ends, show Logo1 for 3.5 seconds, then cycle back to drone video if still on Step 0
+  // When drone video ends during Step 1, show Logo1 for 3.5 seconds, then cycle back to drone video
   useEffect(() => {
-    if (currentStep !== 0 || mediaPhase !== 'logo1') return;
+    if (currentStep !== 1 || mediaPhase !== 'logo1') return;
 
     const timer = setTimeout(() => {
-      if (stepRef.current === 0) {
+      if (stepRef.current === 1) {
         if (droneVideoRef.current) {
           droneVideoRef.current.currentTime = 0;
         }
@@ -137,7 +132,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
   }, [currentStep, mediaPhase]);
 
   const handleDroneVideoEnded = useCallback(() => {
-    if (stepRef.current === 0) {
+    if (stepRef.current === 1) {
       setMediaPhase('logo1');
     }
   }, []);
@@ -169,7 +164,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     return () => window.removeEventListener('stopFluteAudio', handleStop);
   }, []);
 
-  // Advance Step: Scrolling disappears center media and reveals words one by one
+  // Advance Step: Step 0 (Galaxy) -> Step 1 (Video Frame) -> Steps 2..8 (Text Reveal) -> Step 9 (Intro)
   const advanceStep = useCallback(() => {
     const now = performance.now();
     if (now - lastAdvanceTimeRef.current < 420) return;
@@ -179,6 +174,12 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
 
     setCurrentStep((prev) => {
       const next = prev + 1;
+      if (next === 1) {
+        if (droneVideoRef.current) {
+          droneVideoRef.current.currentTime = 0;
+        }
+        setMediaPhase('video');
+      }
       if (next >= TOTAL_STEPS) {
         if (!isContractingRef.current) {
           isContractingRef.current = true;
@@ -192,16 +193,11 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     });
   }, [completeReveal, ensureAudioPlaying]);
 
-  // Overlay click handler: starts audio if paused, otherwise advances step
+  // Overlay click handler: starts audio and advances step
   const handleOverlayClick = useCallback(() => {
     ensureAudioPlaying();
-
-    if (currentStep === 0 && !isPlayingAudio) {
-      return;
-    }
-
     advanceStep();
-  }, [currentStep, isPlayingAudio, ensureAudioPlaying, advanceStep]);
+  }, [ensureAudioPlaying, advanceStep]);
 
   // Lock document scroll while splash overlay is active
   useEffect(() => {
@@ -502,8 +498,9 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
   const isPortfolioVisible = currentStep >= 7;
   const isUnifiedBottom = currentStep >= 8;
 
-  const showDroneVideo = currentStep === 0 && mediaPhase === 'video';
-  const showLogo1 = currentStep === 0 && mediaPhase === 'logo1';
+  const showVideoFrame = currentStep === 1;
+  const showDroneVideo = currentStep === 1 && mediaPhase === 'video';
+  const showLogo1 = currentStep === 1 && mediaPhase === 'logo1';
 
   return (
     <aside
@@ -532,51 +529,59 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       {/* Cosmic Vignette */}
       <div className={styles.ambientGlow} />
 
-      {/* ── Center Drone Show Video (Replaces Flute, Transparent Black Sky over Galaxy) ── */}
+      {/* ── Centered Video Frame (Appears after 1st Scroll on Step 1) ── */}
       <div
-        className={`${styles.droneVideoStage} ${
-          showDroneVideo ? styles.droneVideoVisible : styles.droneVideoHidden
+        className={`${styles.videoFrameStage} ${
+          showVideoFrame ? styles.videoFrameVisible : styles.videoFrameHidden
         }`}
-        aria-hidden={!showDroneVideo}
+        aria-hidden={!showVideoFrame}
       >
-        <video
-          ref={droneVideoRef}
-          src="/video/drone_show_special.mp4"
-          className={styles.droneVideo}
-          playsInline
-          autoPlay
-          muted
-          preload="auto"
-          onEnded={handleDroneVideoEnded}
-        />
-      </div>
+        <div className={styles.videoFrameCard}>
+          <div className={styles.videoFrameGlare} />
 
-      {/* ── Post-Video Logo1 Reveal (Appears for 3.5s when Drone Video Ends) ── */}
-      <div
-        className={`${styles.logo1Stage} ${
-          showLogo1 ? styles.logo1Visible : styles.logo1Hidden
-        }`}
-        aria-hidden={!showLogo1}
-      >
-        <div className={styles.logo1GlowFrame}>
-          <Image
-            src="/images/logo1.png"
-            alt="VS Monogram"
-            width={340}
-            height={396}
-            className={styles.logo1Img}
-            priority
+          <video
+            ref={droneVideoRef}
+            src="/video/drone_show_special.mp4"
+            className={`${styles.droneVideo} ${
+              showDroneVideo ? styles.droneVideoActive : styles.droneVideoInactive
+            }`}
+            playsInline
+            muted
+            preload="auto"
+            onEnded={handleDroneVideoEnded}
           />
+
+          {/* ── Post-Video Logo1 Reveal (Appears for 3.5s when Drone Video Ends) ── */}
+          <div
+            className={`${styles.logo1Stage} ${
+              showLogo1 ? styles.logo1Visible : styles.logo1Hidden
+            }`}
+            aria-hidden={!showLogo1}
+          >
+            <div className={styles.logo1GlowFrame}>
+              <Image
+                src="/images/logo1.png"
+                alt="VS Monogram"
+                width={340}
+                height={396}
+                className={styles.logo1Img}
+                priority
+              />
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* ── Top Center Monogram Logo (Logo2 from PixelAnime) ── */}
-      <div className={styles.topBadge}>
+      {/* ── Top Center Monogram Logo (Logo2 from PixelAnime — Wide Breadth) ── */}
+      <div
+        className={styles.topBadge}
+        onClick={(e) => e.stopPropagation()}
+      >
         <Image
           src="/images/logo2.png"
           alt="Vaibhav Shaw — Visionary Code Studio"
-          width={240}
-          height={91}
+          width={1000}
+          height={372}
           className={styles.topBadgeLogo2}
           priority
         />
@@ -652,7 +657,10 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
         <button
           type="button"
           className={`${styles.scrollActionBtn} ${isUnifiedBottom ? styles.finalAction : ''}`}
-          onClick={handleOverlayClick}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleOverlayClick();
+          }}
           aria-label="Next Step"
         >
           {currentStep === 0 && (
