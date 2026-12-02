@@ -40,3 +40,5 @@ yarn-error.log*
 
 # local scratch/temp
 scratch/
+__pycache__/
+*.pyc

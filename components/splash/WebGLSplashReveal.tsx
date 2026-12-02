@@ -11,9 +11,10 @@ interface WebGLSplashRevealProps {
 
 /**
  * Sequential Step Flow:
- * 0: 3D Flute resting in the center of the Spiral Galaxy (Black, Silver, and White).
+ * 0: Drone Show video (drone_show_special.mp4) blended over the center of the Spiral Galaxy.
+ *    When the video ends, Logo1 appears for 3.5 seconds before cycling back while on Step 0.
  *    Music starts playing continuously from the start on every reload.
- * 1: Flute dissolves into the galaxy's silver and white stardust.
+ * 1: Drone show / Logo1 dissolves into the galaxy's silver and white stardust.
  * 2: "VAIBHAV" appears in crisp silver & white typography.
  * 3: "SHAW" appears (VAIBHAV SHAW).
  * 4: "WELCOME" appears.
@@ -24,21 +25,23 @@ interface WebGLSplashRevealProps {
  * 9: Final scroll renders directly to the main landing page!
  */
 const TOTAL_STEPS = 9;
+const LOGO1_DISPLAY_MS = 3500; // 3.5 seconds (between 3 and 4 seconds)
 
 export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  
+  const droneVideoRef = useRef<HTMLVideoElement | null>(null);
+
   const [currentStep, setCurrentStep] = useState(0);
   const [isRevealed, setIsRevealed] = useState(false);
+  const [mediaPhase, setMediaPhase] = useState<'video' | 'logo1'>('video');
 
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-  // Three.js References
-  const fluteGroupRef = useRef<THREE.Group | null>(null);
+  // Three.js References (Galaxy preserved unchanged)
   const galaxyPointsRef = useRef<THREE.Points | null>(null);
-  const fluteDissolveRef = useRef<{ factor: number }>({ factor: 0 });
+  const dissolveRef = useRef<{ factor: number }>({ factor: 0 });
   const isContractingRef = useRef(false);
   const contractionProgressRef = useRef(0);
 
@@ -59,18 +62,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     }
   }, []);
 
-  // Explicit user sound toggle button handler
-  const toggleAudio = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) {
-      audio.play().then(() => setIsPlayingAudio(true)).catch(() => {});
-    } else {
-      audio.pause();
-      setIsPlayingAudio(false);
-    }
-  }, []);
-
   // Initialize and play flute-song.mp3 with universal mobile and desktop unlocking
   useEffect(() => {
     const audio = audioRef.current;
@@ -78,7 +69,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
 
     audio.volume = 0.85;
 
-    // 1. Attempt immediate autoplay
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise
@@ -86,7 +76,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
           setIsPlayingAudio(true);
         })
         .catch(() => {
-          // 2. On mobile/iOS Safari, attach one-time unlocker to the first user gesture
           const unlockGesture = () => {
             if (audioRef.current && audioRef.current.paused) {
               audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
@@ -107,20 +96,68 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     return () => {};
   }, []);
 
+  // Ensure drone video plays reliably when in video phase on Step 0, and pauses when dissolved
+  useEffect(() => {
+    const video = droneVideoRef.current;
+    if (!video) return;
+
+    if (currentStep === 0 && mediaPhase === 'video') {
+      video.muted = true;
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          const resumeVideo = () => {
+            if (droneVideoRef.current && stepRef.current === 0) {
+              droneVideoRef.current.play().catch(() => {});
+            }
+          };
+          window.addEventListener('pointerdown', resumeVideo, { once: true });
+          window.addEventListener('touchstart', resumeVideo, { once: true });
+        });
+      }
+    } else if (currentStep >= 1) {
+      video.pause();
+    }
+  }, [currentStep, mediaPhase]);
+
+  // When drone video ends, show Logo1 for 3.5 seconds, then cycle back to drone video if still on Step 0
+  useEffect(() => {
+    if (currentStep !== 0 || mediaPhase !== 'logo1') return;
+
+    const timer = setTimeout(() => {
+      if (stepRef.current === 0) {
+        if (droneVideoRef.current) {
+          droneVideoRef.current.currentTime = 0;
+        }
+        setMediaPhase('video');
+      }
+    }, LOGO1_DISPLAY_MS);
+
+    return () => clearTimeout(timer);
+  }, [currentStep, mediaPhase]);
+
+  const handleDroneVideoEnded = useCallback(() => {
+    if (stepRef.current === 0) {
+      setMediaPhase('logo1');
+    }
+  }, []);
+
   // Complete Reveal Transition into Landing Page
   const completeReveal = useCallback(() => {
     setIsRevealed(true);
     document.body.style.overflow = '';
     if (onRevealComplete) onRevealComplete();
 
-    // Stop flute audio completely as the intro section takes over with welcoming video
+    if (droneVideoRef.current) {
+      droneVideoRef.current.pause();
+    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.currentTime = 0;
     }
   }, [onRevealComplete]);
 
-  // Listener for instant flute audio stop
+  // Listener for instant audio stop
   useEffect(() => {
     const handleStop = () => {
       if (audioRef.current) {
@@ -132,7 +169,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     return () => window.removeEventListener('stopFluteAudio', handleStop);
   }, []);
 
-  // Advance Step: Scrolling is ONLY to disappear flute and reveal words one by one
+  // Advance Step: Scrolling disappears center media and reveals words one by one
   const advanceStep = useCallback(() => {
     const now = performance.now();
     if (now - lastAdvanceTimeRef.current < 420) return;
@@ -145,7 +182,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       if (next >= TOTAL_STEPS) {
         if (!isContractingRef.current) {
           isContractingRef.current = true;
-          // Immediately smoothly reveal intro without dead waiting time
           setTimeout(() => {
             completeReveal();
           }, 350);
@@ -161,7 +197,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     ensureAudioPlaying();
 
     if (currentStep === 0 && !isPlayingAudio) {
-      // Audio started, keep flute visible so user hears it from the start
       return;
     }
 
@@ -226,7 +261,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     };
   }, [isRevealed, advanceStep]);
 
-  // ── Three.js Spiral Galaxy & 3D Flute GUI (Black, Silver, White) ──
+  // ── Three.js Spiral Galaxy Background (Preserved Unchanged, Flute Removed) ──
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -279,7 +314,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     const colors = new Float32Array(galaxyParams.count * 3);
 
     for (let i = 0; i < galaxyParams.count; i++) {
-      // Position along spiral arms
       const i3 = i * 3;
       const r = Math.random() * galaxyParams.radius;
       const spinAngle = r * galaxyParams.spin;
@@ -293,7 +327,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       positions[i3 + 1] = randomY;
       positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * r + randomZ;
 
-      // Color interpolation: White core -> Celestial blue -> Silver -> Indigo -> Slate rim
       const mixedColor = galaxyParams.coreColor.clone();
       const normRadius = r / galaxyParams.radius;
 
@@ -333,79 +366,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     galaxyPoints.rotation.z = Math.PI / 8;
     scene.add(galaxyPoints);
 
-    // 3. ── 3D Flute in the Galactic Core (Obsidian Black, Silver, White) ──
-    const fluteGroup = new THREE.Group();
-    fluteGroupRef.current = fluteGroup;
-    scene.add(fluteGroup);
-
-    // Flute Body: Polished Obsidian Black Wood
-    const fluteLength = 4.4;
-    const fluteRadius = 0.115;
-    const bodyGeo = new THREE.CylinderGeometry(fluteRadius, fluteRadius * 0.96, fluteLength, 48);
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x090c12, // Deep obsidian black
-      roughness: 0.22,
-      metalness: 0.35,
-      transparent: true,
-      opacity: 1,
-    });
-    const fluteBody = new THREE.Mesh(bodyGeo, bodyMat);
-    fluteGroup.add(fluteBody);
-
-    // Silver & White Chrome Binding Rings
-    const silverRingMat = new THREE.MeshStandardMaterial({
-      color: 0xf1f5f9, // Sterling silver / chrome
-      roughness: 0.15,
-      metalness: 0.95,
-      transparent: true,
-      opacity: 1,
-    });
-
-    const ringPositions = [1.95, 1.82, 0.95, -0.2, -1.2, -1.95, -2.05];
-    ringPositions.forEach((yPos) => {
-      const ringGeo = new THREE.TorusGeometry(fluteRadius + 0.006, 0.016, 16, 40);
-      ringGeo.rotateX(Math.PI / 2);
-      const ringMesh = new THREE.Mesh(ringGeo, silverRingMat);
-      ringMesh.position.y = yPos;
-      fluteGroup.add(ringMesh);
-    });
-
-    // Embouchure Hole (Blow Hole)
-    const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-    const blowHoleGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.05, 24);
-    blowHoleGeo.rotateX(Math.PI / 2);
-    const blowHole = new THREE.Mesh(blowHoleGeo, holeMat);
-    blowHole.position.set(0, 1.45, fluteRadius);
-    fluteGroup.add(blowHole);
-
-    // 6 Precision Finger Tone Holes with Silver Rims
-    const fingerHolesY = [0.45, 0.15, -0.15, -0.45, -0.75, -1.05];
-    fingerHolesY.forEach((yPos) => {
-      const fHoleGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.04, 20);
-      fHoleGeo.rotateX(Math.PI / 2);
-      const fHole = new THREE.Mesh(fHoleGeo, holeMat);
-      fHole.position.set(0, yPos, fluteRadius);
-      fluteGroup.add(fHole);
-
-      const rimGeo = new THREE.RingGeometry(0.033, 0.046, 24);
-      const rimMesh = new THREE.Mesh(rimGeo, silverRingMat);
-      rimMesh.position.set(0, yPos, fluteRadius + 0.005);
-      fluteGroup.add(rimMesh);
-    });
-
-    // Silver Crown Cap
-    const capGeo = new THREE.CylinderGeometry(fluteRadius * 1.05, fluteRadius * 1.05, 0.12, 32);
-    const capMesh = new THREE.Mesh(capGeo, silverRingMat);
-    capMesh.position.y = fluteLength / 2 + 0.04;
-    fluteGroup.add(capMesh);
-
-    // Initial Flute Placement (Tilted in center of galaxy)
-    fluteGroup.rotation.z = -Math.PI / 4.2;
-    fluteGroup.rotation.x = 0.25;
-    fluteGroup.rotation.y = 0.2;
-    fluteGroup.position.set(0, 0.25, 0);
-
-    // 4. Harmonic Silver Stardust Aura (Emitting from flute)
+    // 3. Harmonic Silver Stardust Aura
     const stardustCount = 380;
     const stardustGeo = new THREE.BufferGeometry();
     const stardustPos = new Float32Array(stardustCount * 3);
@@ -432,19 +393,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
     const stardustSystem = new THREE.Points(stardustGeo, stardustMat);
     scene.add(stardustSystem);
 
-    // 5. Studio Lighting (Pure White & Silver Highlights)
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.2);
-    scene.add(ambientLight);
-
-    const silverKeyLight = new THREE.PointLight(0xffffff, 4.2, 22);
-    silverKeyLight.position.set(3, 4, 5);
-    scene.add(silverKeyLight);
-
-    const silverRimLight = new THREE.PointLight(0xcbd5e1, 3.5, 20);
-    silverRimLight.position.set(-4, -2, 4);
-    scene.add(silverRimLight);
-
-    // 6. Interactive Cursor Parallax
+    // 4. Interactive Cursor Parallax
     let mouseX = 0;
     let mouseY = 0;
     let targetMouseX = 0;
@@ -460,13 +409,13 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       height = window.innerHeight;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
+      renderer?.setSize(width, height);
     };
 
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     window.addEventListener('resize', handleResize);
 
-    // 7. Animation Loop: Majestic Spiral Galaxy Spin & Dissolve Control
+    // 5. Animation Loop: Majestic Spiral Galaxy Spin & Stardust
     let animationId: number;
     const clock = new THREE.Clock();
 
@@ -474,7 +423,6 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       animationId = requestAnimationFrame(animate);
       const elapsedTime = clock.getElapsedTime();
 
-      // Smooth mouse follow
       mouseX += (targetMouseX - mouseX) * 0.05;
       mouseY += (targetMouseY - mouseY) * 0.05;
 
@@ -491,31 +439,12 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
         }
       }
 
-      // ── Flute Dissolution: Disappears on first scroll (step >= 1) ──
+      // ── Stardust Dissolution Response on First Scroll ──
       const currentStepVal = stepRef.current;
       const targetDissolve = currentStepVal >= 1 ? 1 : 0;
-      fluteDissolveRef.current.factor += (targetDissolve - fluteDissolveRef.current.factor) * 0.09;
-      const dissolve = fluteDissolveRef.current.factor;
+      dissolveRef.current.factor += (targetDissolve - dissolveRef.current.factor) * 0.09;
+      const dissolve = dissolveRef.current.factor;
 
-      if (fluteGroup) {
-        const idleBob = Math.sin(elapsedTime * 1.5) * 0.07;
-        fluteGroup.position.y = 0.25 + idleBob + mouseY * 0.35;
-        fluteGroup.position.x = mouseX * 0.35;
-
-        // On scroll 1: accelerates, spins, and dissolves into the galaxy
-        fluteGroup.rotation.z = -Math.PI / 4.2 + dissolve * 1.5 + mouseX * 0.25;
-        fluteGroup.rotation.y = 0.2 + elapsedTime * (0.25 + dissolve * 2.5) + mouseX * 0.35;
-
-        const currentScale = 1 + dissolve * 0.6;
-        fluteGroup.scale.set(currentScale, currentScale, currentScale);
-
-        const fluteOpacity = Math.max(0, 1 - dissolve * 1.35);
-        bodyMat.opacity = fluteOpacity;
-        silverRingMat.opacity = fluteOpacity;
-        fluteGroup.visible = fluteOpacity > 0.01;
-      }
-
-      // Harmonic Stardust particles
       if (stardustSystem) {
         const posAttr = stardustGeo.attributes.position as THREE.BufferAttribute;
         const posArr = posAttr.array as Float32Array;
@@ -543,7 +472,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
         }
       }
 
-      renderer.render(scene, camera);
+      renderer?.render(scene, camera);
     };
 
     animate();
@@ -552,17 +481,13 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       cancelAnimationFrame(animationId);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('resize', handleResize);
-      renderer.dispose();
+      renderer?.dispose();
       galaxyGeometry.dispose();
       galaxyMaterial.dispose();
-      bodyGeo.dispose();
-      bodyMat.dispose();
-      silverRingMat.dispose();
-      holeMat.dispose();
       stardustGeo.dispose();
       stardustMat.dispose();
     };
-  }, []);
+  }, [completeReveal]);
 
   if (isRevealed) {
     return null;
@@ -577,6 +502,9 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
   const isPortfolioVisible = currentStep >= 7;
   const isUnifiedBottom = currentStep >= 8;
 
+  const showDroneVideo = currentStep === 0 && mediaPhase === 'video';
+  const showLogo1 = currentStep === 0 && mediaPhase === 'logo1';
+
   return (
     <aside
       ref={containerRef}
@@ -585,7 +513,7 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
         opacity: currentStep === TOTAL_STEPS ? 0 : 1,
         transform: currentStep === TOTAL_STEPS ? 'translateY(-100%)' : 'translateY(0)',
       }}
-      aria-label="Interactive 3D Flute Welcome Experience"
+      aria-label="Interactive Drone Show Welcome Experience"
       onClick={handleOverlayClick}
     >
       {/* ── High-Performance Audio Element with playsInline for iOS/Safari ── */}
@@ -604,24 +532,58 @@ export default function WebGLSplashReveal({ onRevealComplete }: WebGLSplashRevea
       {/* Cosmic Vignette */}
       <div className={styles.ambientGlow} />
 
-      {/* ── Top Center Monogram Logo (Anchored from start, no buttons) ── */}
-      <div className={styles.topBadge}>
-        <div className={styles.logoCircle}>
+      {/* ── Center Drone Show Video (Replaces Flute, Transparent Black Sky over Galaxy) ── */}
+      <div
+        className={`${styles.droneVideoStage} ${
+          showDroneVideo ? styles.droneVideoVisible : styles.droneVideoHidden
+        }`}
+        aria-hidden={!showDroneVideo}
+      >
+        <video
+          ref={droneVideoRef}
+          src="/video/drone_show_special.mp4"
+          className={styles.droneVideo}
+          playsInline
+          autoPlay
+          muted
+          preload="auto"
+          onEnded={handleDroneVideoEnded}
+        />
+      </div>
+
+      {/* ── Post-Video Logo1 Reveal (Appears for 3.5s when Drone Video Ends) ── */}
+      <div
+        className={`${styles.logo1Stage} ${
+          showLogo1 ? styles.logo1Visible : styles.logo1Hidden
+        }`}
+        aria-hidden={!showLogo1}
+      >
+        <div className={styles.logo1GlowFrame}>
           <Image
-            src="/images/logo.png"
-            alt="Vaibhav Shaw Logo"
-            width={40}
-            height={40}
-            style={{ objectFit: 'cover' }}
+            src="/images/logo1.png"
+            alt="VS Monogram"
+            width={340}
+            height={396}
+            className={styles.logo1Img}
             priority
           />
         </div>
-        <span className={styles.monogramText}>VAIBHAV SHAW</span>
+      </div>
+
+      {/* ── Top Center Monogram Logo (Logo2 from PixelAnime) ── */}
+      <div className={styles.topBadge}>
+        <Image
+          src="/images/logo2.png"
+          alt="Vaibhav Shaw — Visionary Code Studio"
+          width={240}
+          height={91}
+          className={styles.topBadgeLogo2}
+          priority
+        />
       </div>
 
       {/* ── Center Stage: Sequential Typographic Revelation ── */}
       <div className={styles.centerStage}>
-        {/* Steps 2-8: Sequential Words Emerge Note-by-Note */}
         {currentStep >= 2 && (
           <div className={`${styles.storyboardArea} ${isUnifiedBottom ? styles.dockedBottom : ''}`}>
             {/* Primary Name Line: VAIBHAV SHAW */}

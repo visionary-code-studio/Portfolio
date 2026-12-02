@@ -35,21 +35,21 @@
   transition: opacity 0.8s ease;
 }
 
-/* ── Top Center Logo Badge (Anchored from start, no buttons) ── */
+/* ── Top Center Logo Badge (Logo2 from PixelAnime) ── */
 .topBadge {
   position: absolute;
-  top: 1.85rem;
+  top: 1.5rem;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 10;
+  z-index: 12;
   display: inline-flex;
   align-items: center;
-  gap: 0.85rem;
+  justify-content: center;
   background: rgba(10, 15, 26, 0.72);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  padding: 0.35rem 1.25rem 0.35rem 0.45rem;
+  padding: 0.42rem 1.35rem;
   border-radius: 999px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7);
   pointer-events: auto;
@@ -62,27 +62,97 @@
   box-shadow: 0 10px 35px rgba(255, 255, 255, 0.1);
 }
 
+.topBadgeLogo2 {
+  width: auto;
+  height: clamp(32px, 4.2vw, 44px);
+  max-width: min(220px, 60vw);
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 10px rgba(255, 255, 255, 0.25));
+}
 
-.logoCircle {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  overflow: hidden;
+/* ── Drone Show Video Layer (Blended over 3D Spiral Galaxy) ── */
+.droneVideoStage {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  padding: clamp(4.5rem, 9vh, 6rem) clamp(0.75rem, 2.5vw, 2.5rem) clamp(5.5rem, 11vh, 7.5rem);
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), filter 0.85s ease;
 }
 
-.monogramText {
-  font-family: var(--font-display);
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #f1f5f9;
+.droneVideoVisible {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.droneVideoHidden {
+  opacity: 0;
+  transform: scale(1.06);
+  filter: blur(10px);
+}
+
+.droneVideo {
+  width: 100%;
+  height: 100%;
+  max-width: 1280px;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+/* ── Post-Video Logo1 Reveal Stage (3.5s Showcase) ── */
+.logo1Stage {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), filter 0.75s ease;
+}
+
+.logo1Visible {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px);
+}
+
+.logo1Hidden {
+  opacity: 0;
+  transform: scale(0.88);
+  filter: blur(12px);
+}
+
+.logo1GlowFrame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  animation: logo1Float 3.5s ease-in-out infinite alternate;
+}
+
+.logo1Img {
+  width: clamp(160px, 24vw, 290px);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 28px rgba(255, 255, 255, 0.35)) drop-shadow(0 8px 32px rgba(0, 0, 0, 0.85));
+}
+
+@keyframes logo1Float {
+  0% {
+    transform: translateY(4px) scale(0.97);
+  }
+  100% {
+    transform: translateY(-6px) scale(1.03);
+  }
 }
 
 /* ── Center Stage & Spiral Galaxy Sequential Reveal ── */
@@ -329,10 +399,11 @@
 /* ── Responsive adjustments ── */
 @media (max-width: 768px) {
   .topBadge {
-    top: 1.25rem;
+    top: 1.1rem;
+    padding: 0.35rem 1rem;
   }
-  .monogramText {
-    font-size: 0.78rem;
+  .droneVideoStage {
+    padding: 4.5rem 0.5rem 5.75rem;
   }
   .centerStage {
     padding: 4.5rem 1rem 5.5rem;
